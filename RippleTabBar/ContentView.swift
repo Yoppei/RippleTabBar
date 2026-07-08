@@ -20,59 +20,41 @@ private struct RippleTabView: View {
     @State private var selectedTab: TabItem = .home
     @State private var ripples: [Ripple] = []
 
-    private enum TabItem: CaseIterable, Identifiable {
-        case home
-        case search
-        case favorites
-        case settings
+    var body: some View {
+        ZStack {
+            tabItems
+            rippleEffects
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coordinateSpace(name: CoordinateSpaceName.container)
+    }
 
-        var id: Self { return self }
-
-        var systemImageName: String {
-            switch self {
-            case .home:
-                return "house"
-            case .search:
-                return "magnifyingglass"
-            case .favorites:
-                return "star"
-            case .settings:
-                return "gearshape"
+    private var tabItems: some View {
+        HStack {
+            ForEach(TabItem.allCases) { tabItem in
+                TabItemView(
+                    tabItem: tabItem,
+                    isSelected: selectedTab == tabItem,
+                    onTappedAt: { location in
+                        select(tabItem, at: location)
+                    }
+                )
             }
         }
+        .animation(.default, value: selectedTab)
+    }
 
-        var label: String {
-            switch self {
-            case .home:
-                return "Home"
-            case .search:
-                return "Search"
-            case .favorites:
-                return "Favorites"
-            case .settings:
-                return "Settings"
-            }
+    private var rippleEffects: some View {
+        ForEach(ripples) { ripple in
+            RippleView(ripple: ripple)
         }
     }
 
-    var body: some View {
-        ZStack {
-            HStack {
-                ForEach(TabItem.allCases) { tabItem in
-                    TabItemView(systemImageName: tabItem.systemImageName, label: tabItem.label, selected: selectedTab == tabItem) { location in
-                        guard selectedTab != tabItem else { return }
-                        addRipple(at: location)
-                        selectedTab = tabItem
-                    }
-                }
-            }
-            .animation(.default, value: selectedTab)
-            ForEach(ripples) { ripple in
-                RippleView(ripple: ripple)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .coordinateSpace(name: "container")
+    private func select(_ tabItem: TabItem, at location: CGPoint) {
+        guard selectedTab != tabItem else { return }
+
+        addRipple(at: location)
+        selectedTab = tabItem
     }
 
     private func addRipple(at location: CGPoint) {
@@ -100,28 +82,62 @@ private struct RippleTabView: View {
 
 private struct TabItemView: View {
 
-    let systemImageName: String
-    let label: String
-    let selected: Bool
+    let tabItem: TabItem
+    let isSelected: Bool
     let onTappedAt: (CGPoint) -> Void
 
     var body: some View {
         HStack {
-            Image(systemName: systemImageName)
-            if selected {
-                Text(label)
+            Image(systemName: tabItem.systemImageName)
+            if isSelected {
+                Text(tabItem.label)
                     .transition(.blurReplace)
             }
         }
-        .frame(maxWidth: selected ? .infinity : nil)
+        .frame(maxWidth: isSelected ? .infinity : nil)
         .foregroundStyle(.white)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.indigo.opacity(selected ? 1.0 : 0.4), in: .capsule)
+        .background(.indigo.opacity(isSelected ? 1.0 : 0.4), in: .capsule)
         .contentShape(.capsule)
         .clipShape(.capsule)
-        .onTapGesture(coordinateSpace: .named("container")) { location in
+        .onTapGesture(coordinateSpace: .named(CoordinateSpaceName.container)) { location in
             onTappedAt(location)
+        }
+    }
+}
+
+private enum TabItem: CaseIterable, Identifiable {
+    case home
+    case search
+    case favorites
+    case settings
+
+    var id: Self { self }
+
+    var systemImageName: String {
+        switch self {
+        case .home:
+            "house"
+        case .search:
+            "magnifyingglass"
+        case .favorites:
+            "star"
+        case .settings:
+            "gearshape"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .home:
+            "Home"
+        case .search:
+            "Search"
+        case .favorites:
+            "Favorites"
+        case .settings:
+            "Settings"
         }
     }
 }
@@ -140,23 +156,20 @@ private struct Ripple: Identifiable {
 
 private struct RippleView: View {
     let ripple: Ripple
-    let maxRippleWidth: CGFloat = 100
-    let maxRippleOpacity: Double = 1.0
-    let duration: TimeInterval = 0.8
 
     var body: some View {
         Circle()
             .strokeBorder(lineWidth: lineWidth)
             .frame(width: rippleWidth, height: rippleWidth)
-            .frame(maxWidth: maxRippleWidth)
+            .frame(maxWidth: Constants.maxWidth)
             .clipShape(.circle)
             .opacity(opacity)
             .position(ripple.location)
-            .animation(.smooth(duration: duration), value: ripple.progress)
+            .animation(.smooth(duration: Constants.duration), value: ripple.progress)
     }
 
     private var rippleWidth: CGFloat {
-        ripple.progress * maxRippleWidth
+        ripple.progress * Constants.maxWidth
     }
 
     private var lineWidth: CGFloat {
@@ -168,12 +181,22 @@ private struct RippleView: View {
     }
 
     private var initialStrokeLineWidth: CGFloat {
-        maxRippleWidth / 2
+        Constants.maxWidth / 2
     }
 
     private var initialRippleOpacity: Double {
-        maxRippleOpacity / 2
+        Constants.maxOpacity / 2
     }
+
+    private enum Constants {
+        static let maxWidth: CGFloat = 100
+        static let maxOpacity: Double = 1.0
+        static let duration: TimeInterval = 0.8
+    }
+}
+
+private enum CoordinateSpaceName {
+    static let container = "container"
 }
 
 #Preview {
